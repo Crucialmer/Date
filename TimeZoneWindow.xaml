@@ -192,7 +192,7 @@
                         <ScrollViewer.Resources>
                             <Style TargetType="ScrollBar" BasedOn="{StaticResource TzScrollBarStyle}"/>
                         </ScrollViewer.Resources>
-                        <StackPanel x:Name="RowsPanel" Margin="0,0,2,0"/>
+                        <StackPanel x:Name="RowsPanel" Margin="0,0,10,0"/>
                     </ScrollViewer>
 
                     <TextBlock x:Name="TxtEmpty"

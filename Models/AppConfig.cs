@@ -10,6 +10,9 @@ public class AppConfig
 {
     private const int LatestConfigVersion = 3;
 
+    // 默认时区：北京时间（中国标准时间，UTC+8，无夏令时）
+    public const string DefaultTimeZoneId = "China Standard Time";
+
     // 默认 0 以便反序列化不含此字段的旧版 config.json 时准确触发一次性迁移
     public int ConfigVersion { get; set; } = 0;
 
@@ -20,8 +23,8 @@ public class AppConfig
     public bool ShowTime { get; set; } = true;
     public string TimeFormat { get; set; } = "HH:mm";
 
-    // 胶囊与日历使用的时区：空字符串 = 跟随 Windows 系统时区；否则为 Windows 时区 ID（如 "Tokyo Standard Time"）
-    public string TimeZoneId { get; set; } = "";
+    // 胶囊与日历使用的时区：默认北京时间；空字符串 = 跟随 Windows 系统时区；否则为 Windows 时区 ID
+    public string TimeZoneId { get; set; } = DefaultTimeZoneId;
 
     // "Auto", "Dark", "Light"
     public string ThemeMode { get; set; } = "Auto";
@@ -82,10 +85,10 @@ public class AppConfig
         if (string.IsNullOrWhiteSpace(TimeFormat)) { TimeFormat = "HH:mm"; changed = true; }
         if (string.IsNullOrWhiteSpace(GitHubRepo)) { GitHubRepo = "Crucialmer/Date"; changed = true; }
 
-        // 校验时区配置：空 = 跟随系统；非空但当前系统不存在该 ID 时回退为跟随系统
+        // 校验时区配置：空 = 跟随系统；非空但当前系统不存在该 ID 时回退到默认北京时间
         if (!string.IsNullOrWhiteSpace(TimeZoneId) && !TimeZoneService.IsValidId(TimeZoneId))
         {
-            TimeZoneId = "";
+            TimeZoneId = DefaultTimeZoneId;
             changed = true;
         }
 

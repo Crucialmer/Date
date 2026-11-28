@@ -1150,11 +1150,13 @@ public partial class MainWindow : Window
         Style? separatorStyle)
     {
         bool following = TimeZoneService.IsFollowingSystem(_config.TimeZoneId);
-        string currentOffset = TimeZoneService.OffsetText(_config.TimeZoneId);
+        string currentZone = following
+            ? "跟随系统"
+            : TimeZoneService.DisplayNameOf(_config.TimeZoneId);
 
         var root = new MenuItem
         {
-            Header = CreateMenuHeader("时区", currentOffset, secondaryBrush),
+            Header = CreateMenuHeader("时区", currentZone, secondaryBrush),
             Icon = CreateMenuIcon(IconTimeZone, iconBrush),
             Style = subMenuStyle
         };
@@ -1169,24 +1171,9 @@ public partial class MainWindow : Window
         root.Items.Add(followItem);
         root.Items.Add(new Separator { Style = separatorStyle });
 
-        foreach (var entry in TimeZoneService.GetCurated())
-        {
-            string id = entry.Id;
-            var item = new MenuItem
-            {
-                Header = CreateMenuHeader(entry.Primary, entry.Offset, secondaryBrush),
-                IsChecked = string.Equals(_config.TimeZoneId, id, StringComparison.OrdinalIgnoreCase),
-                Style = itemStyle
-            };
-            item.Click += (_, _) => ApplyTimeZone(id);
-            root.Items.Add(item);
-        }
-
-        root.Items.Add(new Separator { Style = separatorStyle });
-
         var moreItem = new MenuItem
         {
-            Header = CreateMenuHeader("全部时区…", $"{TimeZoneService.GetAll().Count} 个", secondaryBrush),
+            Header = CreateMenuHeader("选择时区…", $"{TimeZoneService.GetAll().Count} 个可检索", secondaryBrush),
             Style = itemStyle
         };
         moreItem.Click += (_, _) => OpenTimeZoneWindow();

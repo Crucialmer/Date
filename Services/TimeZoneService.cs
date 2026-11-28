@@ -34,10 +34,10 @@ public static class TimeZoneService
         }
     }
 
-    // 右键菜单「时区」子菜单的常用快捷项：Windows 时区 ID + 中文习惯称呼
-    private static readonly (string Id, string Label)[] Curated =
+    // 常用的 Windows 时区 ID → 中文习惯称呼（仅用于显示名，不在菜单里铺开）
+    private static readonly (string Id, string Label)[] ChineseLabels =
     {
-        ("China Standard Time", "北京 / 上海"),
+        ("China Standard Time", "北京时间"),
         ("Tokyo Standard Time", "东京"),
         ("Korea Standard Time", "首尔"),
         ("Singapore Standard Time", "新加坡"),
@@ -120,24 +120,12 @@ public static class TimeZoneService
     {
         if (followingSystem || IsFollowingSystem(id)) return $"跟随系统（{TimeZoneInfo.Local.Id}）";
 
-        foreach (var (curatedId, label) in Curated)
+        foreach (var (labelId, label) in ChineseLabels)
         {
-            if (string.Equals(curatedId, id, StringComparison.OrdinalIgnoreCase)) return label;
+            if (string.Equals(labelId, id, StringComparison.OrdinalIgnoreCase)) return label;
         }
 
         return CleanDisplayName(Find(id).DisplayName);
-    }
-
-    /// <summary>常用时区快捷项（按 Curated 顺序）。</summary>
-    public static IReadOnlyList<TimeZoneEntry> GetCurated()
-    {
-        var list = new List<TimeZoneEntry>(Curated.Length);
-        foreach (var (id, label) in Curated)
-        {
-            if (!IsValidId(id)) continue;
-            list.Add(new TimeZoneEntry(id, label, id));
-        }
-        return list;
     }
 
     /// <summary>系统全部时区，按当前 UTC 偏移排序后按时区名排列。</summary>
@@ -145,12 +133,12 @@ public static class TimeZoneService
 
     private static List<TimeZoneEntry> BuildAllEntries()
     {
-        var curatedLabels = Curated.ToDictionary(x => x.Id, x => x.Label, StringComparer.OrdinalIgnoreCase);
+        var labels = ChineseLabels.ToDictionary(x => x.Id, x => x.Label, StringComparer.OrdinalIgnoreCase);
         var list = new List<(TimeSpan Offset, TimeZoneEntry Entry)>();
 
         foreach (var tz in TimeZoneInfo.GetSystemTimeZones())
         {
-            string primary = curatedLabels.TryGetValue(tz.Id, out var label) ? label : CleanDisplayName(tz.DisplayName);
+            string primary = labels.TryGetValue(tz.Id, out var label) ? label : CleanDisplayName(tz.DisplayName);
             list.Add((tz.BaseUtcOffset, new TimeZoneEntry(tz.Id, primary, tz.Id)));
         }
 
