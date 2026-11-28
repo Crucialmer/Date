@@ -18,6 +18,7 @@ public partial class CalendarWindow : Window
 {
     private readonly Window _anchorWindow;
     private readonly FrameworkElement _anchorPill;
+    private readonly Func<DateTime> _now;
 
     private bool _isDarkMode;
     private int _displayYear;
@@ -205,13 +206,14 @@ public partial class CalendarWindow : Window
         public bool IsHovered { get; set; }
     }
 
-    public CalendarWindow(Window anchorWindow, FrameworkElement anchorPill, bool isDarkMode)
+    public CalendarWindow(Window anchorWindow, FrameworkElement anchorPill, bool isDarkMode, Func<DateTime> now)
     {
         _anchorWindow = anchorWindow;
         _anchorPill = anchorPill;
         _isDarkMode = isDarkMode;
+        _now = now;
 
-        DateTime today = DateTime.Today;
+        DateTime today = _now().Date;
         _displayYear = today.Year;
         _displayMonth = today.Month;
         _selectedDate = today;
@@ -384,12 +386,12 @@ public partial class CalendarWindow : Window
             border.MouseEnter += (_, _) =>
             {
                 cell.IsHovered = true;
-                RefreshCellVisual(cell, DateTime.Today);
+                RefreshCellVisual(cell, _now().Date);
             };
             border.MouseLeave += (_, _) =>
             {
                 cell.IsHovered = false;
-                RefreshCellVisual(cell, DateTime.Today);
+                RefreshCellVisual(cell, _now().Date);
             };
             border.MouseLeftButtonUp += (_, ev) =>
             {
@@ -458,7 +460,7 @@ public partial class CalendarWindow : Window
 
     private void RenderMonth()
     {
-        DateTime today = DateTime.Today;
+        DateTime today = _now().Date;
         TxtMonthTitle.Text = $"{_displayYear}年 {_displayMonth}月";
         TxtMonthSubtitle.Text = LunarCalendarService.GetMonthSubtitle(_displayYear, _displayMonth);
 
@@ -611,7 +613,7 @@ public partial class CalendarWindow : Window
 
     private void JumpToToday()
     {
-        DateTime today = DateTime.Today;
+        DateTime today = _now().Date;
         _displayYear = today.Year;
         _displayMonth = today.Month;
         _selectedDate = today;

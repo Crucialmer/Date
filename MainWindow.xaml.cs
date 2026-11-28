@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -36,6 +37,8 @@ public partial class MainWindow : Window
     private HwndSource? _hwndSource;
     private ContextMenu? _contextMenu;
     private CalendarWindow? _calendarWindow;
+    private TimeZoneWindow? _timeZoneWindow;
+    private string _toolTipMinuteKey = string.Empty;
 
     private bool _isDarkMode = true;
     private bool _isClosing;
@@ -97,6 +100,7 @@ public partial class MainWindow : Window
     private static readonly Geometry IconShieldCheck = FreezeGeometry("M6.5,1.5 L10.7,3.2 L10.7,6.4 C10.7,9.0 8.9,10.7 6.5,11.6 C4.1,10.7 2.3,9.0 2.3,6.4 L2.3,3.2 Z M4.6,6.5 L6.0,7.9 L8.7,5.1");
     private static readonly Geometry IconFolder = FreezeGeometry("M1.6,3.5 C1.6,2.9 2.0,2.5 2.6,2.5 L5.1,2.5 L6.3,3.9 L10.4,3.9 C11.0,3.9 11.4,4.3 11.4,4.9 L11.4,9.5 C11.4,10.1 11.0,10.5 10.4,10.5 L2.6,10.5 C2.0,10.5 1.6,10.1 1.6,9.5 Z");
     private static readonly Geometry IconSpacing = FreezeGeometry("M1.6,3.0 L1.6,10.0 M11.4,3.0 L11.4,10.0 M3.5,6.5 L9.5,6.5 M5.0,5.0 L3.5,6.5 L5.0,8.0 M8.0,5.0 L9.5,6.5 L8.0,8.0");
+    private static readonly Geometry IconTimeZone = FreezeGeometry("M6.5,1.5 A5,5 0 1,0 6.5,11.5 A5,5 0 1,0 6.5,1.5 M1.6,6.5 L11.4,6.5 M6.5,1.3 C3.7,3.9 3.7,9.1 6.5,11.7 M6.5,1.3 C9.3,3.9 9.3,9.1 6.5,11.7");
     private static readonly Geometry IconExit = FreezeGeometry("M6.5,1.6 L6.5,6.1 M3.7,3.5 A4.3,4.3 0 1,0 9.3,3.5");
 
     static MainWindow()
@@ -320,6 +324,11 @@ public partial class MainWindow : Window
         PillContainer.MouseLeftButtonUp += MainWindow_MouseLeftButtonUp;
         PillContainer.MouseEnter += (_, _) => AnimateHover(1.0, 140);
         PillContainer.MouseLeave += (_, _) => AnimateHover(0.0, 180);
+
+        // 非系统时区时以工具提示轻量标示，避免在胶囊本体上增加任何视觉负担
+        ToolTipService.SetInitialShowDelay(PillContainer, 650);
+        ToolTipService.SetBetweenShowDelay(PillContainer, 0);
+        ToolTipService.SetShowDuration(PillContainer, 8000);
     }
 
     private void AnimateHover(double targetOpacity, int durationMs)
@@ -396,12 +405,14 @@ public partial class MainWindow : Window
     {
         _isClosing = true;
         _calendarWindow?.CloseSafely();
+        _timeZoneWindow?.CloseSafely();
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         _isClosing = true;
         _calendarWindow?.CloseSafely();
+        _timeZoneWindow?.CloseSafely();
         base.OnClosing(e);
     }
 
@@ -410,6 +421,8 @@ public partial class MainWindow : Window
         _isClosing = true;
         _calendarWindow?.CloseSafely();
         _calendarWindow = null;
+        _timeZoneWindow?.CloseSafely();
+        _timeZoneWindow = null;
         _clockTimer.Stop();
         _positionTimer.Stop();
         _traySettleTimer.Stop();
@@ -668,7 +681,8 @@ public partial class MainWindow : Window
         bool widthMightChange = false;
         try
         {
-            DateTime now = DateTime.Now;
+            // 全部日期/星期/时间按所选时区换算，时区为空时即系统本地时区
+            DateTime now = TimeZoneService.Now(_config.TimeZoneId);
             string dateText = now.ToString(_config.DateFormat);
             string dayText = now.ToString(_config.DayOfWeekFormat);
             string timeText = now.ToString(_config.TimeFormat);
@@ -703,10 +717,33 @@ public partial class MainWindow : Window
                 TxtTime.Visibility = Visibility.Collapsed;
                 widthMightChange = true;
             }
+
+            UpdateTimeZoneToolTip(now);
         }
         catch { }
 
         return widthMightChange;
+    }
+
+    /// <summary>
+    /// 仅在启用非系统时区时刷新胶囊工具提示（每分钟一次），用于提示当前显示的时间并非系统时区。
+    /// </summary>
+    private void UpdateTimeZoneToolTip(DateTime now)
+    {
+        if (TimeZoneService.IsFollowingSystem(_config.TimeZoneId))
+        {
+            if (PillContainer.ToolTip != null) PillContainer.ToolTip = null;
+            _toolTipMinuteKey = string.Empty;
+            return;
+        }
+
+        string minuteKey = now.ToString("yyyyMMddHHmm");
+        if (minuteKey == _toolTipMinuteKey) return;
+        _toolTipMinuteKey = minuteKey;
+
+        string name = TimeZoneService.DisplayNameOf(_config.TimeZoneId);
+        string offset = TimeZoneService.FormatOffset(TimeZoneService.Find(_config.TimeZoneId), now);
+        PillContainer.ToolTip = $"时区：{name} · {offset}";
     }
 
     private void ApplyTaskbarDensity(bool isCompact)
@@ -815,7 +852,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var calendar = new CalendarWindow(this, PillContainer, _isDarkMode);
+        var calendar = new CalendarWindow(this, PillContainer, _isDarkMode, () => TimeZoneService.Now(_config.TimeZoneId));
         calendar.Closed += (_, _) =>
         {
             if (ReferenceEquals(_calendarWindow, calendar))
@@ -1003,6 +1040,11 @@ public partial class MainWindow : Window
         }
 
         _contextMenu.Items.Add(showTimeItem);
+
+        // 时区（胶囊日期/星期/时间的换算时区，默认跟随系统）
+        var timeZoneMenu = BuildTimeZoneSubMenu(iconBrush, _isDarkMode ? DarkMenuSecondaryFg : LightMenuSecondaryFg, itemStyle, subMenuStyle, separatorStyle);
+        _contextMenu.Items.Add(timeZoneMenu);
+
         _contextMenu.Items.Add(spacingMenu);
         _contextMenu.Items.Add(autoStartItem);
         _contextMenu.Items.Add(new Separator { Style = separatorStyle });
@@ -1064,6 +1106,139 @@ public partial class MainWindow : Window
         _contextMenu.PlacementTarget = this;
         _contextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint;
         _contextMenu.IsOpen = true;
+    }
+
+    /// <summary>
+    /// 菜单内的右对齐「名称 + 当前 UTC 偏移」双列标题，用于在子菜单中一眼看清各地当前偏移。
+    /// </summary>
+    private static DockPanel CreateMenuHeader(string text, string? trailing, MediaBrush trailingBrush)
+    {
+        var panel = new DockPanel { LastChildFill = true };
+
+        var name = new TextBlock
+        {
+            Text = text,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        var tail = new TextBlock
+        {
+            Text = trailing ?? string.Empty,
+            FontSize = 10.5,
+            Margin = new Thickness(16, 0, 2, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            Foreground = trailingBrush
+        };
+        Typography.SetNumeralAlignment(tail, FontNumeralAlignment.Tabular);
+
+        DockPanel.SetDock(tail, Dock.Right);
+        panel.Children.Add(tail);
+        panel.Children.Add(name);
+        return panel;
+    }
+
+    /// <summary>
+    /// 「时区」子菜单：系统时区 + 常用时区快捷项 + 全部时区选择器入口。
+    /// </summary>
+    private MenuItem BuildTimeZoneSubMenu(
+        MediaBrush iconBrush,
+        MediaBrush secondaryBrush,
+        Style? itemStyle,
+        Style? subMenuStyle,
+        Style? separatorStyle)
+    {
+        bool following = TimeZoneService.IsFollowingSystem(_config.TimeZoneId);
+        string currentOffset = TimeZoneService.OffsetText(_config.TimeZoneId);
+
+        var root = new MenuItem
+        {
+            Header = CreateMenuHeader("时区", currentOffset, secondaryBrush),
+            Icon = CreateMenuIcon(IconTimeZone, iconBrush),
+            Style = subMenuStyle
+        };
+
+        var followItem = new MenuItem
+        {
+            Header = CreateMenuHeader("跟随系统", TimeZoneService.OffsetText(null), secondaryBrush),
+            IsChecked = following,
+            Style = itemStyle
+        };
+        followItem.Click += (_, _) => ApplyTimeZone(string.Empty);
+        root.Items.Add(followItem);
+        root.Items.Add(new Separator { Style = separatorStyle });
+
+        foreach (var entry in TimeZoneService.GetCurated())
+        {
+            string id = entry.Id;
+            var item = new MenuItem
+            {
+                Header = CreateMenuHeader(entry.Primary, entry.Offset, secondaryBrush),
+                IsChecked = string.Equals(_config.TimeZoneId, id, StringComparison.OrdinalIgnoreCase),
+                Style = itemStyle
+            };
+            item.Click += (_, _) => ApplyTimeZone(id);
+            root.Items.Add(item);
+        }
+
+        root.Items.Add(new Separator { Style = separatorStyle });
+
+        var moreItem = new MenuItem
+        {
+            Header = CreateMenuHeader("全部时区…", $"{TimeZoneService.GetAll().Count} 个", secondaryBrush),
+            Style = itemStyle
+        };
+        moreItem.Click += (_, _) => OpenTimeZoneWindow();
+        root.Items.Add(moreItem);
+
+        return root;
+    }
+
+    /// <summary>
+    /// 应用时区：空字符串表示跟随系统；非空必须是当前系统有效的 Windows 时区 ID。
+    /// </summary>
+    private void ApplyTimeZone(string id)
+    {
+        if (_isClosing) return;
+
+        string normalized = TimeZoneService.IsValidId(id) ? id : string.Empty;
+        bool changed = !string.Equals(_config.TimeZoneId, normalized, StringComparison.OrdinalIgnoreCase);
+
+        _config.TimeZoneId = normalized;
+        _config.Save();
+
+        _calendarWindow?.CloseSafely();
+        _toolTipMinuteKey = string.Empty;
+        UpdateDateTimeText();
+
+        if (changed)
+        {
+            UpdateLayout();
+            UpdatePosition();
+        }
+    }
+
+    private void OpenTimeZoneWindow()
+    {
+        if (_isClosing) return;
+
+        if (_timeZoneWindow is { IsVisible: true })
+        {
+            _timeZoneWindow.Activate();
+            return;
+        }
+
+        var window = new TimeZoneWindow(this, PillContainer, _isDarkMode, _config.TimeZoneId, ApplyTimeZone);
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_timeZoneWindow, window))
+            {
+                _timeZoneWindow = null;
+            }
+        };
+        _timeZoneWindow = window;
+        window.Show();
     }
 
     private static MenuItem CreateActionItem(

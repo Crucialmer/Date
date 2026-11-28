@@ -29,6 +29,9 @@
   - 零闲置开销按需 Z 序校验，静默运行接近 0% CPU 占用。
 - **🌓 深浅色无感自适应**：
   - 实时监听 Windows 11 系统主题，智能切换 Obsidian 深色液态玻璃与 Crystal 浅色水晶玻璃，支持手动锁定深色/浅色。
+- **🌐 可独立指定的时区**：
+  - 胶囊的日期、星期与时间可脱离 Windows 系统时区单独指定时区，农历日历的“今天”同步跟随，全部换算经 UTC 中转，自动遵循夏令时。
+  - 右键菜单内置 13 个常用时区一键切换；「全部时区…」提供 macOS 26 液态玻璃选择卡片，列出系统全部时区并支持中文 / English / `UTC+8` / `东八区` 检索，每行实时显示当地时刻与当前偏移。
 - **🍃 单文件纯正绿色便携**：
   - 全部图标资源内嵌于单个 `Date.exe`，配置（`config.json`）严格保存在程序同目录；仅在手动勾选「开机自启动」时写入当前用户启动项，取消即刻清理。
 - **🔄 一键自动更新**：
@@ -55,6 +58,7 @@
   "DayOfWeekFormat": "dddd",
   "ShowTime": true,
   "TimeFormat": "HH:mm",
+  "TimeZoneId": "",
   "ThemeMode": "Auto",
   "OffsetLeft": 0,
   "CheckUpdatesOnStartup": true,
@@ -66,6 +70,7 @@
 * **`DateFormat`**：日期格式（支持任意标准 .NET 日期格式化字符串，例如 `yyyy/MM/dd`、`M月d日`）。
 * **`DayOfWeekFormat`**：星期格式（例如 `dddd` 为 `星期三`，`ddd` 为 `周三`）。
 * **`ShowTime` / `TimeFormat`**：是否在星期右侧显示实时时间及时间格式（默认 `HH:mm`，等宽数字防抖动）。
+* **`TimeZoneId`**：胶囊与日历使用的时区。留空（默认）表示跟随 Windows 系统时区；填入 Windows 时区 ID（如 `"Tokyo Standard Time"`、`"Eastern Standard Time"`）即固定为该时区，自动处理夏令时。
 * **`ThemeMode`**：外观模式，可选 `"Auto"`（跟随系统）、`"Dark"`（深色）、`"Light"`（浅色）。
 * **`OffsetLeft`**：胶囊右边缘与托盘区域左侧边缘的像素间距。
 

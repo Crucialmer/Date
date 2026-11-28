@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Date.Services;
 
 namespace Date.Models;
 
@@ -18,6 +19,9 @@ public class AppConfig
     // 是否在星期几右侧显示实时时间 (HH:mm)
     public bool ShowTime { get; set; } = true;
     public string TimeFormat { get; set; } = "HH:mm";
+
+    // 胶囊与日历使用的时区：空字符串 = 跟随 Windows 系统时区；否则为 Windows 时区 ID（如 "Tokyo Standard Time"）
+    public string TimeZoneId { get; set; } = "";
 
     // "Auto", "Dark", "Light"
     public string ThemeMode { get; set; } = "Auto";
@@ -77,6 +81,13 @@ public class AppConfig
         if (string.IsNullOrWhiteSpace(DayOfWeekFormat)) { DayOfWeekFormat = "dddd"; changed = true; }
         if (string.IsNullOrWhiteSpace(TimeFormat)) { TimeFormat = "HH:mm"; changed = true; }
         if (string.IsNullOrWhiteSpace(GitHubRepo)) { GitHubRepo = "Crucialmer/Date"; changed = true; }
+
+        // 校验时区配置：空 = 跟随系统；非空但当前系统不存在该 ID 时回退为跟随系统
+        if (!string.IsNullOrWhiteSpace(TimeZoneId) && !TimeZoneService.IsValidId(TimeZoneId))
+        {
+            TimeZoneId = "";
+            changed = true;
+        }
 
         if (!ThemeMode.Equals("Auto", StringComparison.OrdinalIgnoreCase) &&
             !ThemeMode.Equals("Dark", StringComparison.OrdinalIgnoreCase) &&
